@@ -38,6 +38,8 @@ model User {
   sessions      Session[]
   memberships   WorkspaceMember[]
   createdWorkspaces Workspace[]   @relation("WorkspaceCreator")
+  createdBudgets Budget[]         @relation("BudgetCreator")
+  createdBorrows Borrow[]         @relation("BorrowCreator")
   createdExpenses Expense[]       @relation("ExpenseCreator")
   createdInvites WorkspaceInvite[] @relation("InviteCreator")
 }
@@ -67,7 +69,9 @@ model Workspace {
   createdBy     User              @relation("WorkspaceCreator", fields: [createdByUserId], references: [id])
   members       WorkspaceMember[]
   categories    Category[]
+  budgets       Budget[]
   expenses      Expense[]
+  borrows       Borrow[]
   invites       WorkspaceInvite[]
 }
 
@@ -79,8 +83,52 @@ model WorkspaceMember {
   joinedAt    DateTime      @default(now())
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  borrowedFrom Borrow[]     @relation("BorrowLenderMember")
 
   @@unique([workspaceId, userId])
+}
+
+model Budget {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  year            Int
+  month           Int
+  monthStart      DateTime
+  title           String
+  budgetMinor     Int       @default(0)
+  currency        String
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy       User      @relation("BudgetCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  expenses        Expense[]
+  borrows         Borrow[]
+
+  @@unique([workspaceId, year, month])
+  @@index([workspaceId, monthStart])
+}
+
+model Borrow {
+  id              String          @id @default(cuid())
+  workspaceId     String
+  budgetId        String
+  lenderMemberId  String
+  amountMinor     Int
+  entryDate       DateTime
+  note            String?
+  isPaid          Boolean         @default(false)
+  paidAt          DateTime?
+  createdByUserId String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  budget          Budget          @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  lenderMember    WorkspaceMember @relation("BorrowLenderMember", fields: [lenderMemberId], references: [id], onDelete: Restrict)
+  createdBy       User            @relation("BorrowCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, budgetId])
+  @@index([workspaceId, lenderMemberId])
 }
 
 model WorkspaceInvite {
@@ -116,6 +164,7 @@ model Category {
 model Expense {
   id             String    @id @default(cuid())
   workspaceId    String
+  budgetId       String?
   categoryId     String
   title          String
   amountMinor    Int
@@ -126,6 +175,7 @@ model Expense {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  budget         Budget?   @relation(fields: [budgetId], references: [id], onDelete: SetNull)
   category       Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   createdBy      User      @relation("ExpenseCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
 

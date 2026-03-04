@@ -26,17 +26,50 @@ export default async function DashboardPage() {
   const totals = await Promise.all(
     months.map(async (month) => {
       const { start, end } = monthBounds(month.monthKey);
-      const agg = await prisma.expense.aggregate({
-        where: {
-          workspaceId: membership.workspaceId,
-          expenseDate: { gte: start, lt: end }
-        },
-        _sum: { amountMinor: true }
-      });
+      const [expenseAgg, budget, borrowedAgg, outstandingAgg] = await Promise.all([
+        prisma.expense.aggregate({
+          where: {
+            workspaceId: membership.workspaceId,
+            expenseDate: { gte: start, lt: end }
+          },
+          _sum: { amountMinor: true }
+        }),
+        prisma.budget.findFirst({
+          where: {
+            workspaceId: membership.workspaceId,
+            year: start.getFullYear(),
+            month: start.getMonth() + 1
+          }
+        }),
+        prisma.borrow.aggregate({
+          where: {
+            workspaceId: membership.workspaceId,
+            entryDate: { gte: start, lt: end }
+          },
+          _sum: { amountMinor: true }
+        }),
+        prisma.borrow.aggregate({
+          where: {
+            workspaceId: membership.workspaceId,
+            isPaid: false,
+            entryDate: { gte: start, lt: end }
+          },
+          _sum: { amountMinor: true }
+        })
+      ]);
+
+      const budgetMinor = budget?.budgetMinor ?? 0;
+      const expenseTotalMinor = expenseAgg._sum.amountMinor ?? 0;
+      const borrowedTotalMinor = borrowedAgg._sum.amountMinor ?? 0;
+      const outstandingMinor = outstandingAgg._sum.amountMinor ?? 0;
 
       return {
         ...month,
-        totalMinor: agg._sum.amountMinor ?? 0
+        budgetMinor,
+        expenseTotalMinor,
+        borrowedTotalMinor,
+        outstandingMinor,
+        balanceMinor: budgetMinor + borrowedTotalMinor - expenseTotalMinor
       };
     })
   );
@@ -51,7 +84,11 @@ export default async function DashboardPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Month</TableHead>
-              <TableHead>Amount ({membership.workspace.currencyCode})</TableHead>
+              <TableHead>Budget ({membership.workspace.currencyCode})</TableHead>
+              <TableHead>Expense ({membership.workspace.currencyCode})</TableHead>
+              <TableHead>Borrowed ({membership.workspace.currencyCode})</TableHead>
+              <TableHead>Outstanding ({membership.workspace.currencyCode})</TableHead>
+              <TableHead>Balance ({membership.workspace.currencyCode})</TableHead>
               <TableHead className="text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
@@ -59,7 +96,11 @@ export default async function DashboardPage() {
             {totals.map((row) => (
               <TableRow key={row.monthKey}>
                 <TableCell>{row.monthLabel}</TableCell>
-                <TableCell>{row.totalMinor}</TableCell>
+                <TableCell>{row.budgetMinor}</TableCell>
+                <TableCell>{row.expenseTotalMinor}</TableCell>
+                <TableCell>{row.borrowedTotalMinor}</TableCell>
+                <TableCell>{row.outstandingMinor}</TableCell>
+                <TableCell>{row.balanceMinor}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-2">
                     <Link href={`/workspace/expenses?month=${row.monthKey}`}>

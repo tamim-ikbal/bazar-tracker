@@ -1,15 +1,13 @@
 import Link from "next/link";
-import { UserRole } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth";
 
 type DashboardShellProps = {
   children: React.ReactNode;
   userName: string;
-  role: UserRole;
 };
 
-export function DashboardShell({ children, userName, role }: DashboardShellProps) {
+export function DashboardShell({ children, userName }: DashboardShellProps) {
   return (
     <div className="flex min-h-screen bg-muted/30">
       <aside className="hidden w-64 flex-col border-r bg-white p-4 md:flex">
@@ -24,14 +22,6 @@ export function DashboardShell({ children, userName, role }: DashboardShellProps
           >
             Workspace Settings
           </Link>
-          {role === UserRole.ADMIN ? (
-            <Link
-              className="block rounded-md px-3 py-2 text-sm hover:bg-muted"
-              href="/admin/currencies"
-            >
-              Currency Admin
-            </Link>
-          ) : null}
         </nav>
       </aside>
       <div className="flex min-h-screen flex-1 flex-col">

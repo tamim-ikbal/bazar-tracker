@@ -17,13 +17,6 @@ declare module "next-auth" {
   }
 }
 
-declare module "next-auth/jwt" {
-  interface JWT {
-    id?: string;
-    role?: UserRole;
-  }
-}
-
 async function ensureDefaultWorkspace(userId: string, userName?: string | null) {
   const membership = await prisma.workspaceMember.findFirst({
     where: { userId }
@@ -113,25 +106,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ],
   callbacks: {
     async jwt({ token, user }) {
+      const mutableToken = token as typeof token & { id?: string; role?: UserRole };
       if (user) {
-        token.id = user.id;
-        token.role = (user as { role?: UserRole }).role ?? UserRole.USER;
+        mutableToken.id = user.id;
+        mutableToken.role = (user as { role?: UserRole }).role ?? UserRole.USER;
       }
 
-      if (!token.role && token.email) {
-        const dbUser = await prisma.user.findUnique({ where: { email: token.email } });
+      if (!mutableToken.role && mutableToken.email) {
+        const dbUser = await prisma.user.findUnique({ where: { email: mutableToken.email } });
         if (dbUser) {
-          token.id = dbUser.id;
-          token.role = dbUser.role;
+          mutableToken.id = dbUser.id;
+          mutableToken.role = dbUser.role;
         }
       }
 
-      return token;
+      return mutableToken;
     },
     async session({ session, token }) {
+      const typedToken = token as typeof token & { id?: string; role?: UserRole };
       if (session.user) {
-        session.user.id = token.id ?? "";
-        session.user.role = token.role ?? UserRole.USER;
+        session.user.id = typedToken.id ?? "";
+        session.user.role = typedToken.role ?? UserRole.USER;
       }
       return session;
     },

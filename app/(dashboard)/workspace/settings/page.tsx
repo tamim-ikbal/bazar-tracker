@@ -10,7 +10,12 @@ export default async function WorkspaceSettingsPage() {
   const { membership } = await getCurrentWorkspaceMembership();
 
   const currencies = await prisma.currency.findMany({
-    where: { isActive: true },
+    where: {
+      OR: [
+        { isActive: true },
+        { code: membership.workspace.currencyCode }
+      ]
+    },
     orderBy: { code: "asc" }
   });
 
@@ -55,6 +60,7 @@ export default async function WorkspaceSettingsPage() {
               {currencies.map((currency) => (
                 <option key={currency.code} value={currency.code}>
                   {currency.code} - {currency.name}
+                  {!currency.isActive ? " (Inactive)" : ""}
                 </option>
               ))}
             </select>

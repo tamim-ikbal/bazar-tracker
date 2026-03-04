@@ -1,24 +1,12 @@
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { UserRole } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export default async function CurrencyAdminPage() {
-  const session = await auth();
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  if (session.user.role !== UserRole.ADMIN) {
-    redirect("/dashboard");
-  }
-
   const currencies = await prisma.currency.findMany({
     orderBy: { code: "asc" }
   });

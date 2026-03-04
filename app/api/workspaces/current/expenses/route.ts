@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getOrCreateBudget } from "@/lib/budget";
 import { prisma } from "@/lib/prisma";
 import { createExpenseSchema } from "@/lib/validators";
 import { getCurrentWorkspaceMembership } from "@/lib/access";
@@ -56,9 +57,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Category not found." }, { status: 404 });
     }
 
+    const monthKey = `${payload.expenseDate.getFullYear()}-${String(
+      payload.expenseDate.getMonth() + 1
+    ).padStart(2, "0")}`;
+    const budget = await getOrCreateBudget({
+      workspaceId: membership.workspaceId,
+      workspaceCurrencyCode: membership.workspace.currencyCode,
+      createdByUserId: session.user.id,
+      monthKey
+    });
+
     const expense = await prisma.expense.create({
       data: {
         workspaceId: membership.workspaceId,
+        budgetId: budget.id,
         categoryId: payload.categoryId,
         title: payload.title,
         amountMinor: payload.amountMinor,

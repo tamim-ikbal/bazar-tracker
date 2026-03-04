@@ -29,3 +29,25 @@ export const createExpenseSchema = z.object({
   expenseDate: z.coerce.date(),
   note: z.string().trim().max(500).optional()
 });
+
+export const updateExpenseSchema = createExpenseSchema.partial();
+
+export const budgetQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/)
+});
+
+export const updateBudgetSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  budgetMinor: z.number().int().min(0).optional()
+});
+
+export const createBorrowSchema = z.object({
+  lenderMemberId: z.string().cuid(),
+  amountMinor: z.number().int().positive(),
+  entryDate: z.coerce.date(),
+  note: z.string().trim().max(500).optional()
+});
+
+export const updateBorrowSchema = createBorrowSchema.extend({
+  isPaid: z.boolean().optional()
+}).partial();
