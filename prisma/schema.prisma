@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum WorkspaceRole {
+  OWNER
+  MEMBER
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+model User {
+  id            String            @id @default(cuid())
+  name          String?
+  email         String            @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          UserRole          @default(USER)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  memberships   WorkspaceMember[]
+  createdWorkspaces Workspace[]   @relation("WorkspaceCreator")
+  createdExpenses Expense[]       @relation("ExpenseCreator")
+  createdInvites WorkspaceInvite[] @relation("InviteCreator")
+}
+
+model Currency {
+  id            String      @id @default(cuid())
+  code          String      @unique
+  name          String
+  symbol        String
+  decimalPlaces Int         @default(2)
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  workspaces    Workspace[]
+}
+
+model Workspace {
+  id            String            @id @default(cuid())
+  name          String
+  slug          String            @unique
+  currencyCode  String
+  timeZone      String            @default("Asia/Dhaka")
+  createdByUserId String
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  currency      Currency          @relation(fields: [currencyCode], references: [code])
+  createdBy     User              @relation("WorkspaceCreator", fields: [createdByUserId], references: [id])
+  members       WorkspaceMember[]
+  categories    Category[]
+  expenses      Expense[]
+  invites       WorkspaceInvite[]
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole
+  joinedAt    DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+}
+
+model WorkspaceInvite {
+  id            String       @id @default(cuid())
+  workspaceId   String
+  email         String
+  role          WorkspaceRole
+  token         String       @unique
+  status        InviteStatus @default(PENDING)
+  expiresAt     DateTime
+  createdByUserId String
+  createdAt     DateTime     @default(now())
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy     User         @relation("InviteCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, email])
+}
+
+model Category {
+  id             String     @id @default(cuid())
+  workspaceId    String
+  name           String
+  normalizedName String
+  color          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  expenses       Expense[]
+
+  @@unique([workspaceId, normalizedName])
+}
+
+model Expense {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  categoryId     String
+  title          String
+  amountMinor    Int
+  currency       String
+  expenseDate    DateTime
+  note           String?
+  createdByUserId String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category       Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdBy      User      @relation("ExpenseCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, expenseDate])
+  @@index([workspaceId, categoryId, expenseDate])
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
